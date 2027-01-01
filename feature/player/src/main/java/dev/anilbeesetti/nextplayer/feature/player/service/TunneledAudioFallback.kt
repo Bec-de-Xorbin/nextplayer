@@ -10,8 +10,10 @@ import androidx.media3.common.util.UnstableApi
 
 @UnstableApi
 internal class TunneledAudioFallback {
-    val audioProcessor = ChannelMixingAudioProcessor().apply {
-        setStereoDownmix(false)
+    val audioProcessor = ChannelMixingAudioProcessor()
+
+    init {
+        setStereoDownmix(enabled = false)
     }
 
     fun setStereoDownmix(enabled: Boolean) {
