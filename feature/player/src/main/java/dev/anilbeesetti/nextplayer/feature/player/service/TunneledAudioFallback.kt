@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.feature.player.service
 
+import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -35,7 +36,7 @@ internal class TunneledAudioFallback {
         ): Boolean = tunnelingEnabled &&
             errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED &&
             format?.let {
-                it.sampleMimeType == MimeTypes.AUDIO_RAW &&
+                MimeTypes.getTrackType(it.sampleMimeType) == C.TRACK_TYPE_AUDIO &&
                     it.channelCount > 2
             } == true
 
