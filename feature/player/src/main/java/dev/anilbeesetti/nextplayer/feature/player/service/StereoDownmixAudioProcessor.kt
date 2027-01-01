@@ -1,8 +1,6 @@
 package dev.anilbeesetti.nextplayer.feature.player.service
 
-import android.media.AudioFormat
 import androidx.media3.common.Format
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
@@ -74,49 +72,10 @@ internal class StereoDownmixAudioSink(
     private val delegate: AudioSink,
     private val downmixProcessor: StereoDownmixAudioProcessor,
 ) : AudioSink by delegate {
-    override fun supportsFormat(format: Format): Boolean {
-        if (downmixProcessor.enabled && format.sampleMimeType != MimeTypes.AUDIO_RAW) {
-            return false
-        }
-        return delegate.supportsFormat(format.forDownmixIfNeeded())
-    }
-
-    override fun getFormatSupport(format: Format): Int {
-        if (downmixProcessor.enabled && format.sampleMimeType != MimeTypes.AUDIO_RAW) {
-            return AudioSink.SINK_FORMAT_UNSUPPORTED
-        }
-        val formatForSink = format.forDownmixIfNeeded()
-        val support = delegate.getFormatSupport(formatForSink)
-        return if (
-            downmixProcessor.enabled &&
-            format.sampleMimeType == MimeTypes.AUDIO_RAW &&
-            format.channelCount > 2 &&
-            support != AudioSink.SINK_FORMAT_UNSUPPORTED
-        ) {
-            AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
-        } else {
-            support
-        }
-    }
-
     override fun getFormatOffloadSupport(format: Format): AudioOffloadSupport =
         if (downmixProcessor.enabled) {
             AudioOffloadSupport.DEFAULT_UNSUPPORTED
         } else {
             delegate.getFormatOffloadSupport(format)
-        }
-
-    private fun Format.forDownmixIfNeeded(): Format =
-        if (
-            downmixProcessor.enabled &&
-            sampleMimeType == MimeTypes.AUDIO_RAW &&
-            channelCount > 2
-        ) {
-            buildUpon()
-                .setChannelCount(2)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                .build()
-        } else {
-            this
         }
 }

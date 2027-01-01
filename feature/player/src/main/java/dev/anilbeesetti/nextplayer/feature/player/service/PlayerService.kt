@@ -1488,13 +1488,19 @@ class PlayerService : MediaSessionService() {
             setEnabled(playerPreferences.downmixToStereo)
         }
         val renderersFactory = object : NextRenderersFactory(applicationContext) {
-            @Suppress("UNUSED_PARAMETER")
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean,
-            ): AudioSink =
-                StereoDownmixAudioSink(
+            ): AudioSink {
+                if (!stereoDownmixAudioProcessor.enabled) {
+                    return super.buildAudioSink(
+                        context,
+                        enableFloatOutput,
+                        enableAudioOutputPlaybackParams,
+                    )
+                }
+                return StereoDownmixAudioSink(
                     delegate = DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(false)
                         .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
@@ -1502,6 +1508,7 @@ class PlayerService : MediaSessionService() {
                         .build(),
                     downmixProcessor = stereoDownmixAudioProcessor,
                 )
+            }
 
             override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
                 hdrToneMapping.codecFactory(super.getCodecAdapterFactory())
