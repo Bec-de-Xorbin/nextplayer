@@ -274,6 +274,8 @@
     <string name="properties">Properties</string>
     <string name="volume_boost">Volume boost</string>
     <string name="volume_boost_desc">Boost audio volume up to 200%</string>
+    <string name="downmix_to_stereo">Downmix to stereo</string>
+    <string name="downmix_to_stereo_desc">Decode and mix multichannel audio to two channels</string>
     <string name="open_audio">Open local audio</string>
     <string name="error_opening_audio">Can’t open this audio file</string>
     <string name="open_subtitle">Open local subtitle</string>

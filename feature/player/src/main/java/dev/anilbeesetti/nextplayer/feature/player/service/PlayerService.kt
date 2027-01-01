@@ -43,6 +43,8 @@ import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
@@ -1482,7 +1484,25 @@ class PlayerService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         decoderManager = DecoderManager()
+        val stereoDownmixAudioProcessor = StereoDownmixAudioProcessor().apply {
+            setEnabled(playerPreferences.downmixToStereo)
+        }
         val renderersFactory = object : NextRenderersFactory(applicationContext) {
+            @Suppress("UNUSED_PARAMETER")
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink =
+                StereoDownmixAudioSink(
+                    delegate = DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(false)
+                        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                        .setAudioProcessors(arrayOf(stereoDownmixAudioProcessor.processor))
+                        .build(),
+                    downmixProcessor = stereoDownmixAudioProcessor,
+                )
+
             override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
                 hdrToneMapping.codecFactory(super.getCodecAdapterFactory())
 
@@ -1613,6 +1633,20 @@ class PlayerService : MediaSessionService() {
                 .map { it.enableFastSeeking }
                 .distinctUntilChanged()
                 .collect { player.setSeekParameters(seekParameters(it)) }
+        }
+        var appliedDownmixToStereo = playerPreferences.downmixToStereo
+        serviceScope.launch {
+            preferencesRepository.playerPreferences
+                .map { it.downmixToStereo }
+                .distinctUntilChanged()
+                .collect { downmixToStereo ->
+                    if (downmixToStereo == appliedDownmixToStereo) return@collect
+                    appliedDownmixToStereo = downmixToStereo
+                    stereoDownmixAudioProcessor.setEnabled(downmixToStereo)
+                    (mediaSession?.player as? ExoPlayer)?.let { exoPlayer ->
+                        exoPlayer.currentMediaItem?.let(exoPlayer::reloadCurrentMediaItem)
+                    }
+                }
         }
         decoderManager.attach(player = player)
         player.addAnalyticsListener(decoderAnalyticsListener)

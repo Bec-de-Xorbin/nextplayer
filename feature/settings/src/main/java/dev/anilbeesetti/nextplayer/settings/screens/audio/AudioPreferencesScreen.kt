@@ -146,6 +146,13 @@ private fun AudioPreferencesScreenContent(
                     icon = NextIcons.VolumeUp,
                     isChecked = state.preferences.enableVolumeBoost,
                     onClick = { onAction(AudioPreferencesUiEvent.ToggleVolumeBoost) },
+                )
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.downmix_to_stereo),
+                    description = stringResource(id = R.string.downmix_to_stereo_desc),
+                    icon = NextIcons.Headset,
+                    isChecked = state.preferences.downmixToStereo,
+                    onClick = { onAction(AudioPreferencesUiEvent.ToggleDownmixToStereo) },
                     isLastItem = true,
                 )
             }
