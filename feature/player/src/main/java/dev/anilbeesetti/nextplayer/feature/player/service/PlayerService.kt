@@ -43,6 +43,8 @@ import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
@@ -183,6 +185,8 @@ class PlayerService : MediaSessionService() {
 
     private lateinit var decoderManager: DecoderManager
     private lateinit var trackSelector: DefaultTrackSelector
+    private val tunneledAudioFallback = TunneledAudioFallback()
+    private var tunneledAudioFallbackMediaId: String? = null
     private val decoderRecoveryManager = DecoderRecoveryManager()
     private var videoDecoderName: String? = null
     private var audioDecoderName: String? = null
@@ -374,6 +378,16 @@ class PlayerService : MediaSessionService() {
                 reason,
             )
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
+            if (tunneledAudioFallbackMediaId != null &&
+                tunneledAudioFallbackMediaId != mediaItem?.mediaId
+            ) {
+                tunneledAudioFallbackMediaId = null
+                tunneledAudioFallback.setStereoDownmix(enabled = false)
+                trackSelector.setParameters(
+                    trackSelector.buildUponParameters()
+                        .setTunnelingEnabled(playerPreferences.enableTunneledPlayback),
+                )
+            }
             val sourceReload =
                 mediaItem?.mediaId == pendingSourceReloadId && pendingSourceReloadId != null
             pendingSourceReloadId = null
@@ -582,6 +596,26 @@ class PlayerService : MediaSessionService() {
             pendingHdrSwitch = null
             val player = mediaSession?.player
             val item = player?.currentMediaItem
+            if (player != null && item != null && tunneledAudioFallbackMediaId == null &&
+                TunneledAudioFallback.shouldDownmix(
+                    errorCode = error.errorCode,
+                    tunnelingEnabled = playerPreferences.enableTunneledPlayback,
+                    format = (error as? ExoPlaybackException)?.rendererFormat,
+                )
+            ) {
+                tunneledAudioFallbackMediaId = item.mediaId
+                tunneledAudioFallback.setStereoDownmix(enabled = true)
+                trackSelector.setParameters(
+                    trackSelector.buildUponParameters()
+                        .setTunnelingEnabled(false),
+                )
+                Logger.logInfo(
+                    tag = DECODER_LOG_TAG,
+                    message = "Retrying multichannel audio without tunneling and with stereo downmix",
+                )
+                player.prepare()
+                return
+            }
             val primaryParserError = item != null &&
                 item.copy(videoDecoderMode = DecoderMode.HW_PLUS).usesFfmpegExtractor &&
                 item.hasPrimaryParserError(error)
@@ -747,7 +781,10 @@ class PlayerService : MediaSessionService() {
         player.setHandleAudioBecomingNoisy(preferences.pauseOnHeadsetDisconnect)
         trackSelector.setParameters(
             trackSelector.buildUponParameters()
-                .setTunnelingEnabled(preferences.enableTunneledPlayback)
+                .setTunnelingEnabled(
+                    preferences.enableTunneledPlayback &&
+                        tunneledAudioFallbackMediaId == null,
+                )
                 .setPreferredAudioLanguage(preferences.preferredAudioLanguage)
                 .setPreferredTextLanguage(preferences.preferredSubtitleLanguage),
         )
@@ -1483,6 +1520,16 @@ class PlayerService : MediaSessionService() {
         super.onCreate()
         decoderManager = DecoderManager()
         val renderersFactory = object : NextRenderersFactory(applicationContext) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setAudioProcessors(arrayOf(tunneledAudioFallback.audioProcessor))
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .build()
+
             override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
                 hdrToneMapping.codecFactory(super.getCodecAdapterFactory())
 
