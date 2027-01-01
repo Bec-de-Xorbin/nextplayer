@@ -383,10 +383,6 @@ class PlayerService : MediaSessionService() {
             ) {
                 tunneledAudioFallbackMediaId = null
                 tunneledAudioFallback.setStereoDownmix(enabled = false)
-                trackSelector.setParameters(
-                    trackSelector.buildUponParameters()
-                        .setTunnelingEnabled(playerPreferences.enableTunneledPlayback),
-                )
             }
             val sourceReload =
                 mediaItem?.mediaId == pendingSourceReloadId && pendingSourceReloadId != null
@@ -605,13 +601,9 @@ class PlayerService : MediaSessionService() {
             ) {
                 tunneledAudioFallbackMediaId = item.mediaId
                 tunneledAudioFallback.setStereoDownmix(enabled = true)
-                trackSelector.setParameters(
-                    trackSelector.buildUponParameters()
-                        .setTunnelingEnabled(false),
-                )
                 Logger.logInfo(
                     tag = DECODER_LOG_TAG,
-                    message = "Retrying multichannel audio without tunneling and with stereo downmix",
+                    message = "Retrying tunneled multichannel audio with stereo downmix",
                 )
                 player.prepare()
                 return
@@ -781,10 +773,7 @@ class PlayerService : MediaSessionService() {
         player.setHandleAudioBecomingNoisy(preferences.pauseOnHeadsetDisconnect)
         trackSelector.setParameters(
             trackSelector.buildUponParameters()
-                .setTunnelingEnabled(
-                    preferences.enableTunneledPlayback &&
-                        tunneledAudioFallbackMediaId == null,
-                )
+                .setTunnelingEnabled(preferences.enableTunneledPlayback)
                 .setPreferredAudioLanguage(preferences.preferredAudioLanguage)
                 .setPreferredTextLanguage(preferences.preferredSubtitleLanguage),
         )

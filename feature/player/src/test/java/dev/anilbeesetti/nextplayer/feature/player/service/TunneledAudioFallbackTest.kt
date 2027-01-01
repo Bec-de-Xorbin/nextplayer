@@ -69,6 +69,16 @@ class TunneledAudioFallbackTest {
                     .build(),
             ),
         )
+        assertFalse(
+            TunneledAudioFallback.shouldDownmix(
+                PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+                tunnelingEnabled = true,
+                format = Format.Builder()
+                    .setSampleMimeType(MimeTypes.AUDIO_AC3)
+                    .setChannelCount(6)
+                    .build(),
+            ),
+        )
     }
 
     @Test
