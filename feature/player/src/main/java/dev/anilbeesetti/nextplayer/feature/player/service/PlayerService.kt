@@ -1492,7 +1492,7 @@ class PlayerService : MediaSessionService() {
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean,
-            ): AudioSink {
+            ): AudioSink? {
                 if (!stereoDownmixAudioProcessor.enabled) {
                     return super.buildAudioSink(
                         context,
